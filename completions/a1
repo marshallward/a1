@@ -1,0 +1,42 @@
+_a1_complete()
+{
+    local cur prev words cword split
+    _init_completion -s || return
+    local cmd=${words[1]} i model=0 slot=0 output=0 options=1 flags='-h --help'
+    if (( cword == 1 )); then
+        [[ $cur == -* ]] || flags='setup status slots list rename rm pause resume cancel slice upload print start'
+        mapfile -t COMPREPLY < <(compgen -W "$flags" -- "$cur")
+        return
+    fi
+
+    for ((i=2; i<cword; i++)); do
+        if (( options )); then
+            case ${words[i]} in
+                --) options=0; continue ;;
+                --slot) slot=1; ((++i)); continue ;;
+                --slot=*) slot=1; continue ;;
+                -o|--output) output=1; ((++i)); continue ;;
+                -o?*|--output=*) output=1; continue ;;
+                -*) continue ;;
+            esac
+        fi
+        model=1
+    done
+
+    if (( options )); then
+        case "$cmd:$prev" in
+            print:--slot|start:--slot) mapfile -t COMPREPLY < <(compgen -W '1 2 3 4' -- "$cur"); return ;;
+            slice:-o|slice:--output) _filedir; return ;;
+        esac
+        [[ ( $cmd == print || $cmd == start ) && $slot == 0 ]] && flags+=' --slot'
+        [[ $cmd == slice && $output == 0 ]] && flags+=' -o --output'
+        if [[ $cur == -* || ( -z $cur && $model == 1 && $cmd != rename && $cmd != rm ) ]]; then
+            mapfile -t COMPREPLY < <(compgen -W "$flags" -- "$cur")
+            return
+        fi
+    fi
+    case $cmd in
+        print|slice|upload) if (( ! model )); then _filedir '[sS][tT][lL]'; fi ;;
+    esac
+}
+complete -F _a1_complete a1
